@@ -1,0 +1,9 @@
+.git
+.env
+*.md
+target/classes
+target/test-classes
+target/surefire-reports
+target/site
+target/jacoco.exec
+target/*.original
