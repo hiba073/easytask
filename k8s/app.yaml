@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: easytask-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: easytask-app
+  template:
+    metadata:
+      labels:
+        app: easytask-app
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: easytask
+          image: IMAGE_PLACEHOLDER
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_HOST
+              value: easytask-db
+            - name: DB_PORT
+              value: "3306"
+            - name: DB_NAME
+              valueFrom: { secretKeyRef: { name: easytask-secret, key: DB_NAME } }
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: easytask-secret, key: DB_USER } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: easytask-secret, key: DB_PASSWORD } }
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=70"
+          readinessProbe:
+            httpGet: { path: /index.html, port: 8080 }
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /index.html, port: 8080 }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests: { cpu: "100m", memory: "256Mi" }
+            limits: { memory: "768Mi" }
+          securityContext:
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: easytask-app
+spec:
+  type: NodePort
+  selector:
+    app: easytask-app
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080
