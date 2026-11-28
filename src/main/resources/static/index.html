@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EasyTask · Dashboard</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="sidebar">
+    <h1>EasyTask</h1>
+    <a href="/index.html" class="active">Dashboard</a>
+    <a href="/tasks.html">Mes tâches</a>
+  </nav>
+  <main>
+    <h2>Dashboard</h2>
+    <p class="subtitle">Vue d'ensemble de votre activité</p>
+
+    <section class="stats">
+      <div class="stat"><div class="value" id="s-total">0</div><div class="label">Total des tâches</div></div>
+      <div class="stat todo"><div class="value" id="s-todo">0</div><div class="label">À faire</div></div>
+      <div class="stat prog"><div class="value" id="s-prog">0</div><div class="label">En cours</div></div>
+      <div class="stat done"><div class="value" id="s-done">0</div><div class="label">Terminées</div></div>
+    </section>
+
+    <section class="panel">
+      <h3>Dernières tâches</h3>
+      <table>
+        <thead><tr><th>Titre</th><th>Statut</th><th>Échéance</th></tr></thead>
+        <tbody id="recent-body"></tbody>
+      </table>
+    </section>
+  </main>
+  <script src="/js/app.js"></script>
+</body>
+</html>
