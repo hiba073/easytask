@@ -8,6 +8,7 @@ pipeline {
     environment {
         JAVA_HOME = '/usr/lib/jvm/java-17-openjdk-amd64'
         PATH      = "${JAVA_HOME}/bin:${env.PATH}"
+        MAVEN_OPTS = '-Xmx768m'
         IMAGE     = 'ton_vrai_pseudo/easytask'
         TAG       = "${BUILD_NUMBER}"
     }
