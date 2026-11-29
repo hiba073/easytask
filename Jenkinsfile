@@ -109,10 +109,10 @@ pipeline {
             steps {
                 sh '''
                     docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ \
-                        aquasec/trivy:latest image --no-progress --scanners vuln --severity HIGH,CRITICAL ${IMAGE}:${TAG} > trivy-report.txt
+                        aquasec/trivy:latest image --timeout 20m --no-progress --scanners vuln --severity HIGH,CRITICAL ${IMAGE}:${TAG} > trivy-report.txt
                     cat trivy-report.txt
                     docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ \
-                        aquasec/trivy:latest image --no-progress --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 ${IMAGE}:${TAG}
+                        aquasec/trivy:latest image --timeout 20m --no-progress --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 ${IMAGE}:${TAG}
                 '''
             }
         }
