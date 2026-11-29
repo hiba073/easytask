@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -34,18 +33,25 @@ pipeline {
 
         stage('SonarQube Analysis') {
             steps {
-                withCredentials([string(
-                    credentialsId: 'sonarcloud-token',
-                    variable: 'SONAR_TOKEN'
-                )]) {
-                    sh '''
-                        mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
-                          -Dsonar.organization=hiba073 \
-                          -Dsonar.projectKey=hiba073_easytask \
-                          -Dsonar.host.url=https://sonarcloud.io \
-                          -Dsonar.token="$SONAR_TOKEN" \
-                          -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-                    '''
+                withEnv([
+                    'JAVA_HOME=/usr/lib/jvm/temurin-21-jre-amd64',
+                    "PATH=/usr/lib/jvm/temurin-21-jre-amd64/bin:${env.PATH}"
+                ]) {
+                    withCredentials([string(
+                        credentialsId: 'sonarcloud-token',
+                        variable: 'SONAR_TOKEN'
+                    )]) {
+                        sh '''
+                            java -version
+                            mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
+                              -Dsonar.organization=hiba073 \
+                              -Dsonar.projectKey=hiba073_easytask \
+                              -Dsonar.host.url=https://sonarcloud.io \
+                              -Dsonar.token="$SONAR_TOKEN" \
+                              -Dsonar.scanner.skipJreProvisioning=true \
+                              -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+                        '''
+                    }
                 }
             }
         }
