@@ -1,6 +1,10 @@
 pipeline {
     agent any
 
+    parameters {
+        booleanParam(name: 'RUN_SONAR', defaultValue: false, description: 'Lancer le test du token et analyse SonarQube Cloud')
+    }
+
     triggers {
         pollSCM('H/2 * * * *')
     }
@@ -26,6 +30,7 @@ pipeline {
         }
 
         stage('Test SonarCloud Token') {
+            when { expression { params.RUN_SONAR } }
             steps {
                 withCredentials([string(
                     credentialsId: 'sonarcloud-token',
@@ -68,6 +73,7 @@ pipeline {
         }
 
         stage('SonarQube Analysis') {
+            when { expression { params.RUN_SONAR } }
             steps {
                 withEnv([
                     'JAVA_HOME=/usr/lib/jvm/temurin-21-jre-amd64',
