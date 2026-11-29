@@ -1,10 +1,6 @@
 pipeline {
     agent any
 
-    parameters {
-        booleanParam(name: 'RUN_SONAR', defaultValue: false, description: 'Lancer le test du token et analyse SonarQube Cloud')
-    }
-
     triggers {
         pollSCM('H/2 * * * *')
     }
@@ -14,11 +10,9 @@ pipeline {
     }
 
     environment {
-        JAVA_HOME  = '/usr/lib/jvm/java-17-openjdk-amd64'
-        PATH       = "${JAVA_HOME}/bin:${env.PATH}"
+        JAVA_HOME = '/usr/lib/jvm/java-17-openjdk-amd64'
+        PATH = "${JAVA_HOME}/bin:${env.PATH}"
         MAVEN_OPTS = '-Xmx768m'
-        IMAGE      = 'hibakabboura/easytask'
-        TAG        = "${BUILD_NUMBER}"
     }
 
     stages {
@@ -26,38 +20,6 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
-            }
-        }
-
-        stage('Test SonarCloud Token') {
-            when { expression { params.RUN_SONAR } }
-            steps {
-                withCredentials([string(
-                    credentialsId: 'sonarcloud-token',
-                    variable: 'SONAR_TOKEN'
-                )]) {
-                    sh '''
-                        RESPONSE_FILE=$(mktemp)
-                        trap 'rm -f "$RESPONSE_FILE"' EXIT
-
-                        HTTP_CODE=$(curl -sS \
-                          -o "$RESPONSE_FILE" \
-                          -w "%{http_code}" \
-                          -H "Authorization: Bearer $SONAR_TOKEN" \
-                          https://api.sonarcloud.io/analysis/engine)
-
-                        echo "SonarCloud API HTTP Status: $HTTP_CODE"
-
-                        if [ "$HTTP_CODE" = "200" ]; then
-                            echo "SonarCloud API authentication accepted."
-                        else
-                            echo "SonarCloud API returned an error:"
-                            head -c 1000 "$RESPONSE_FILE"
-                            echo
-                            exit 1
-                        fi
-                    '''
-                }
             }
         }
 
@@ -72,63 +34,55 @@ pipeline {
             }
         }
 
-        stage('SonarQube Analysis') {
-            when { expression { params.RUN_SONAR } }
+        stage('Run EasyTask Application') {
             steps {
-                withEnv([
-                    'JAVA_HOME=/usr/lib/jvm/temurin-21-jre-amd64',
-                    "PATH=/usr/lib/jvm/temurin-21-jre-amd64/bin:${env.PATH}"
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'easytask-db',
+                        usernameVariable: 'DB_USER',
+                        passwordVariable: 'DB_PASSWORD'
+                    )
                 ]) {
-                    withCredentials([string(
-                        credentialsId: 'sonarcloud-token',
-                        variable: 'SONAR_TOKEN'
-                    )]) {
-                        sh '''
-                            java -version
-
-                            mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
-                              -Dsonar.organization=hiba073 \
-                              -Dsonar.projectKey=hiba073_easytask \
-                              -Dsonar.host.url=https://sonarcloud.io \
-                              -Dsonar.token="$SONAR_TOKEN" \
-                              -Dsonar.scanner.skipJreProvisioning=true \
-                              -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-                        '''
-                    }
-                }
-            }
-        }
-
-        stage('Docker Build') {
-            steps {
-                sh 'docker build -t ${IMAGE}:${TAG} -t ${IMAGE}:latest .'
-            }
-        }
-
-        stage('Trivy Scan') {
-            steps {
-                sh '''
-                    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ \
-                        aquasec/trivy:latest image --timeout 20m --no-progress --scanners vuln --severity HIGH,CRITICAL ${IMAGE}:${TAG} > trivy-report.txt
-                    cat trivy-report.txt
-                    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ \
-                        aquasec/trivy:latest image --timeout 20m --no-progress --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 ${IMAGE}:${TAG}
-                '''
-            }
-        }
-
-        stage('Push Docker Hub') {
-            steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-creds',
-                    usernameVariable: 'DH_USER',
-                    passwordVariable: 'DH_PASS'
-                )]) {
                     sh '''
-                        echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
-                        docker push ${IMAGE}:${TAG}
-                        docker push ${IMAGE}:latest
-                        docker logout
+                        export DB_HOST=localhost
+                        export DB_PORT=3306
+                        export DB_NAME=easytask
+
+                        if [ -f "$WORKSPACE/easytask.pid" ]; then
+                            OLD_PID=$(cat "$WORKSPACE/easytask.pid")
+
+                            if kill -0 "$OLD_PID" 2>/dev/null; then
+                                echo "Stopping previous EasyTask instance..."
+                                kill "$OLD_PID"
+                                sleep 3
+                            fi
+
+                            rm -f "$WORKSPACE/easytask.pid"
+                        fi
+
+                        if (echo > /dev/tcp/127.0.0.1/8080) >/dev/null 2>&1; then
+                            echo "Port 8080 is already occupied."
+                            echo "Stop the manually running application first."
+                            exit 1
+                        fi
+
+                        JENKINS_NODE_COOKIE=dontKillMe nohup java -jar \
+                            target/easytask-1.0.0.jar \
+                            > "$WORKSPACE/easytask.log" 2>&1 &
+
+                        echo $! > "$WORKSPACE/easytask.pid"
+
+                        for i in $(seq 1 30); do
+                            if (echo > /dev/tcp/127.0.0.1/8080) >/dev/null 2>&1; then
+                                echo "EasyTask started successfully!"
+                                exit 0
+                            fi
+                            sleep 2
+                        done
+
+                        echo "Application failed to start."
+                        cat "$WORKSPACE/easytask.log"
+                        exit 1
                     '''
                 }
             }
@@ -136,8 +90,11 @@ pipeline {
     }
 
     post {
-        always {
-            archiveArtifacts artifacts: 'trivy-report.txt', allowEmptyArchive: true
+        success {
+            echo 'Build successful. EasyTask is running on port 8080.'
+        }
+        failure {
+            echo 'Build failed. Check Console Output.'
         }
     }
 }
