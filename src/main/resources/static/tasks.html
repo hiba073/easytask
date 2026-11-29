@@ -12,6 +12,98 @@
     <a href="/index.html">Dashboard</a>
     <a href="/tasks.html" class="active">Mes tâches</a>
   </nav>
+
+  <main>
+    <h2>Mes tâches</h2>
+    <p class="subtitle">Créer, modifier et suivre vos tâches</p>
+
+    <section class="panel">
+      <h3 id="form-title">Nouvelle tâche</h3>
+
+      <form id="task-form" class="task-form">
+        <input type="hidden" id="task-id">
+
+        <div>
+          <label for="title">Titre</label>
+          <input id="title" maxlength="100" required>
+        </div>
+
+        <div>
+          <label for="status">Statut</label>
+          <select id="status">
+            <option value="TODO">À faire</option>
+            <option value="IN_PROGRESS">En cours</option>
+            <option value="DONE">Terminée</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="dueDate">Échéance</label>
+          <input type="date" id="dueDate">
+        </div>
+
+        <div class="full">
+          <label for="description">Description</label>
+          <textarea id="description" maxlength="500"></textarea>
+        </div>
+
+        <div class="full actions">
+          <button type="submit" class="btn-primary">Enregistrer</button>
+          <button type="button" class="btn-ghost" id="cancel" hidden>
+            Annuler
+          </button>
+        </div>
+      </form>
+
+      <div class="error" id="form-error"></div>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <h3>Liste des tâches</h3>
+
+        <div>
+          <label for="filter">Filtrer par statut :</label>
+          <select id="filter">
+            <option value="">Tous les statuts</option>
+            <option value="TODO">À faire</option>
+            <option value="IN_PROGRESS">En cours</option>
+            <option value="DONE">Terminée</option>
+          </select>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Tâche</th>
+            <th>Statut</th>
+            <th>Échéance</th>
+            <th>Créée le</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tasks-body"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/js/app.js"></script>
+</body>
+</html><!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EasyTask · Mes tâches</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="sidebar">
+    <h1>EasyTask</h1>
+    <a href="/index.html">Dashboard</a>
+    <a href="/tasks.html" class="active">Mes tâches</a>
+  </nav>
   <main>
     <h2>Mes tâches</h2>
     <p class="subtitle">Créer, modifier et suivre vos tâches</p>
