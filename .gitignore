@@ -5,3 +5,15 @@ target/
 .vscode/
 *.iml
 zap-wrk/
+
+# SSH keys - never commit private keys
+/12345
+/12345.pub
+
+# Database backups
+/easytask_backup.sql
+*.sql
+
+# Local backup files
+/k8s/app.yaml.backup
+*.backup

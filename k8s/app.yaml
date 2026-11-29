@@ -3,7 +3,7 @@ kind: Deployment
 metadata:
   name: easytask-app
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: easytask-app
@@ -15,9 +15,11 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: easytask
-          image: IMAGE_PLACEHOLDER
+          image: easytask:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -27,26 +29,52 @@ spec:
             - name: DB_PORT
               value: "3306"
             - name: DB_NAME
-              valueFrom: { secretKeyRef: { name: easytask-secret, key: DB_NAME } }
+              valueFrom:
+                secretKeyRef:
+                  name: easytask-secret
+                  key: DB_NAME
             - name: DB_USER
-              valueFrom: { secretKeyRef: { name: easytask-secret, key: DB_USER } }
+              valueFrom:
+                secretKeyRef:
+                  name: easytask-secret
+                  key: DB_USER
             - name: DB_PASSWORD
-              valueFrom: { secretKeyRef: { name: easytask-secret, key: DB_PASSWORD } }
+              valueFrom:
+                secretKeyRef:
+                  name: easytask-secret
+                  key: DB_PASSWORD
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=70"
           readinessProbe:
-            httpGet: { path: /index.html, port: 8080 }
+            httpGet:
+              path: /index.html
+              port: 8080
             initialDelaySeconds: 30
             periodSeconds: 10
           livenessProbe:
-            httpGet: { path: /index.html, port: 8080 }
+            httpGet:
+              path: /index.html
+              port: 8080
             initialDelaySeconds: 60
             periodSeconds: 20
           resources:
-            requests: { cpu: "100m", memory: "256Mi" }
-            limits: { memory: "768Mi" }
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              memory: "768Mi"
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
