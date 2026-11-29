@@ -1,22 +1,58 @@
 pipeline {
     agent any
 
-    triggers { pollSCM('H/2 * * * *') }
+    triggers {
+        pollSCM('H/2 * * * *')
+    }
 
-    options { timeout(time: 60, unit: 'MINUTES') }
+    options {
+        timeout(time: 60, unit: 'MINUTES')
+    }
 
     environment {
-        JAVA_HOME = '/usr/lib/jvm/java-17-openjdk-amd64'
-        PATH      = "${JAVA_HOME}/bin:${env.PATH}"
+        JAVA_HOME  = '/usr/lib/jvm/java-17-openjdk-amd64'
+        PATH       = "${JAVA_HOME}/bin:${env.PATH}"
         MAVEN_OPTS = '-Xmx768m'
-        IMAGE     = 'hibakabboura/easytask'
-        TAG       = "${BUILD_NUMBER}"
+        IMAGE      = 'hibakabboura/easytask'
+        TAG        = "${BUILD_NUMBER}"
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
+            }
+        }
+
+        stage('Test SonarCloud Token') {
+            steps {
+                withCredentials([string(
+                    credentialsId: 'sonarcloud-token',
+                    variable: 'SONAR_TOKEN'
+                )]) {
+                    sh '''
+                        RESPONSE_FILE=$(mktemp)
+                        trap 'rm -f "$RESPONSE_FILE"' EXIT
+
+                        HTTP_CODE=$(curl -sS \
+                          -o "$RESPONSE_FILE" \
+                          -w "%{http_code}" \
+                          -H "Authorization: Bearer $SONAR_TOKEN" \
+                          https://api.sonarcloud.io/analysis/engine)
+
+                        echo "SonarCloud API HTTP Status: $HTTP_CODE"
+
+                        if [ "$HTTP_CODE" = "200" ]; then
+                            echo "SonarCloud API authentication accepted."
+                        else
+                            echo "SonarCloud API returned an error:"
+                            head -c 1000 "$RESPONSE_FILE"
+                            echo
+                            exit 1
+                        fi
+                    '''
+                }
             }
         }
 
@@ -43,6 +79,7 @@ pipeline {
                     )]) {
                         sh '''
                             java -version
+
                             mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
                               -Dsonar.organization=hiba073 \
                               -Dsonar.projectKey=hiba073_easytask \
